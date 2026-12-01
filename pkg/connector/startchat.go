@@ -124,6 +124,11 @@ func (gc *GMClient) ResolveIdentifier(ctx context.Context, identifier string, cr
 	convCopy := proto.Clone(resp.Conversation).(*gmproto.Conversation)
 	convCopy.LatestMessage = nil
 	log.Debug().Any("conversation_data", convCopy).Msg("Got conversation data for DM")
+	// Google sometimes leaves the top-level conversationID empty and only fills
+	// someKindOfGroupID.conversationID (seen 2026-12-01: 39 DMs failed to resolve).
+	if resp.GetConversation() != nil && resp.Conversation.ConversationID == "" {
+		resp.Conversation.ConversationID = resp.Conversation.GetSomeKindOfGroupID().GetConversationID()
+	}
 	if resp.GetConversation().GetConversationID() == "" {
 		return nil, fmt.Errorf("no conversation ID in response")
 	}
