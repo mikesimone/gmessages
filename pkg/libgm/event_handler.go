@@ -261,6 +261,7 @@ func (c *Client) handleUpdatesEvent(msg *IncomingRPCMessage) {
 
 		case *gmproto.UpdateEvents_ConversationEvent:
 			for _, part := range evt.ConversationEvent.GetData() {
+				fixConversationID(part)
 				if c.deduplicateUpdate(part.GetConversationID(), msg) {
 					return
 				} else if msg.IsOld {
@@ -272,6 +273,7 @@ func (c *Client) handleUpdatesEvent(msg *IncomingRPCMessage) {
 
 		case *gmproto.UpdateEvents_MessageEvent:
 			for _, part := range evt.MessageEvent.GetData() {
+				fixMessageConversationID(part)
 				if c.deduplicateUpdate(part.GetMessageID(), msg) {
 					return
 				}

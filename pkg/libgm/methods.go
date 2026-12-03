@@ -14,11 +14,15 @@ func (c *Client) ListConversations(ctx context.Context, req *gmproto.ListConvers
 		msgType = gmproto.MessageType_BUGLE_ANNOTATION
 		c.conversationsFetchedOnce = true
 	}
-	return typedResponse[*gmproto.ListConversationsResponse](c.getSessionHandler().sendMessageWithParams(ctx, SendMessageParams{
+	resp, err := typedResponse[*gmproto.ListConversationsResponse](c.getSessionHandler().sendMessageWithParams(ctx, SendMessageParams{
 		Action:      gmproto.ActionType_LIST_CONVERSATIONS,
 		Data:        req,
 		MessageType: msgType,
 	}))
+	for _, conv := range resp.GetConversations() {
+		fixConversationID(conv)
+	}
+	return resp, err
 }
 
 func (c *Client) DeleteConversation(ctx context.Context, conversationID, phone string) error {
@@ -55,7 +59,9 @@ func (c *Client) ListTopContacts(ctx context.Context) (*gmproto.ListTopContactsR
 
 func (c *Client) GetOrCreateConversation(ctx context.Context, req *gmproto.GetOrCreateConversationRequest) (*gmproto.GetOrCreateConversationResponse, error) {
 	actionType := gmproto.ActionType_GET_OR_CREATE_CONVERSATION
-	return typedResponse[*gmproto.GetOrCreateConversationResponse](c.getSessionHandler().sendMessage(ctx, actionType, req))
+	resp, err := typedResponse[*gmproto.GetOrCreateConversationResponse](c.getSessionHandler().sendMessage(ctx, actionType, req))
+	fixConversationID(resp.GetConversation())
+	return resp, err
 }
 
 func (c *Client) GetConversationType(ctx context.Context, conversationID string) (*gmproto.GetConversationTypeResponse, error) {
@@ -71,13 +77,21 @@ func (c *Client) GetConversation(ctx context.Context, conversationID string) (*g
 	if err != nil {
 		return nil, err
 	}
+	fixConversationID(resp.GetConversation())
 	return resp.GetConversation(), nil
 }
 
 func (c *Client) FetchMessages(ctx context.Context, conversationID string, count int64, cursor *gmproto.Cursor) (*gmproto.ListMessagesResponse, error) {
 	payload := &gmproto.ListMessagesRequest{ConversationID: conversationID, Count: count, Cursor: cursor}
 	actionType := gmproto.ActionType_LIST_MESSAGES
-	return typedResponse[*gmproto.ListMessagesResponse](c.getSessionHandler().sendMessage(ctx, actionType, payload))
+	resp, err := typedResponse[*gmproto.ListMessagesResponse](c.getSessionHandler().sendMessage(ctx, actionType, payload))
+	for _, msg := range resp.GetMessages() {
+		fixMessageConversationID(msg)
+		if msg.ConversationID == "" {
+			msg.ConversationID = conversationID
+		}
+	}
+	return resp, err
 }
 
 func (c *Client) SendMessage(ctx context.Context, payload *gmproto.SendMessageRequest) (*gmproto.SendMessageResponse, error) {
